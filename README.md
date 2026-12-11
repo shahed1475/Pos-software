@@ -2,6 +2,8 @@
 
 A multi-tenant point-of-sale and operations platform for restaurants and multi-vendor food markets, built with Next.js, TypeScript and Prisma.
 
+Built by [PopupGenix](https://popupgenix.com/?utm_source=github&utm_medium=pos-software), a custom software and AI studio.
+
 ## What it covers
 
 - Multi-tenant structure: tenants, branches, vendors, staff and shifts
