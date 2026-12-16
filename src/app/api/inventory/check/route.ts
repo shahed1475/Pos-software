@@ -10,7 +10,7 @@ export async function POST(req: NextRequest) {
       return unauthorizedResponse()
     }
 
-    const hasPermission = requirePermission(session, "orders:read")
+    const hasPermission = requirePermission(session.role, "orders:read")
     if (!hasPermission) {
       return forbiddenResponse()
     }

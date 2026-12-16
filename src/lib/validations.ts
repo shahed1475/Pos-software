@@ -275,7 +275,7 @@ export const createPayoutSchema = z.object({
 
 // Helper to handle Zod errors in API routes
 export function formatZodError(error: z.ZodError) {
-  return error.errors.map((e) => ({
+  return error.issues.map((e) => ({
     field: e.path.join("."),
     message: e.message,
   }))

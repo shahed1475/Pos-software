@@ -39,3 +39,7 @@ nul
 
 # claude code
 .claude/
+
+# Local SQLite database
+prisma/*.db
+prisma/*.db-journal

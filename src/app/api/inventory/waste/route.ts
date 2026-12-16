@@ -12,7 +12,7 @@ export async function GET(req: NextRequest) {
       return unauthorizedResponse()
     }
 
-    const hasPermission = requirePermission(session, "inventory:manage")
+    const hasPermission = requirePermission(session.role, "inventory:manage")
     if (!hasPermission) {
       return forbiddenResponse()
     }
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
     const limit = searchParams.get("limit")
 
     const where: Record<string, unknown> = {
-      tenantId: session.user.tenantId,
+      tenantId: session.tenantId,
     }
 
     if (ingredientId) {
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
 
     const take = limit ? Math.min(parseInt(limit, 10), 500) : 50
 
-    const wasteEntries = await prisma.wasteEntry.findMany({
+    const wasteEntries = await prisma.waste.findMany({
       where,
       take,
       orderBy: { createdAt: "desc" },
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
       return unauthorizedResponse()
     }
 
-    const hasPermission = requirePermission(session, "inventory:manage")
+    const hasPermission = requirePermission(session.role, "inventory:manage")
     if (!hasPermission) {
       return forbiddenResponse()
     }
@@ -81,7 +81,7 @@ export async function POST(req: NextRequest) {
       const ingredient = await tx.ingredient.update({
         where: {
           id: data.ingredientId,
-          tenantId: session.user.tenantId,
+          tenantId: session.tenantId,
         },
         data: {
           stock: {
@@ -91,13 +91,14 @@ export async function POST(req: NextRequest) {
       })
 
       // Create waste entry
-      const wasteEntry = await tx.wasteEntry.create({
+      const wasteEntry = await tx.waste.create({
         data: {
           ingredientId: data.ingredientId,
           quantity: data.quantity,
           reason: data.reason,
-          tenantId: session.user.tenantId,
-          recordedById: session.user.id,
+          tenantId: session.tenantId,
+          staffId: session.staffId || null,
+          branchId: session.branchId || null,
         },
       })
 
@@ -109,9 +110,9 @@ export async function POST(req: NextRequest) {
           quantity: -data.quantity,
           previousStock: ingredient.stock + data.quantity,
           newStock: ingredient.stock,
-          tenantId: session.user.tenantId,
-          userId: session.user.id,
-          reference: `waste:${wasteEntry.id}`,
+          tenantId: session.tenantId,
+          staffId: session.staffId || null,
+          referenceId: `waste:${wasteEntry.id}`,
         },
       })
 
@@ -122,7 +123,7 @@ export async function POST(req: NextRequest) {
   } catch (error) {
     if (error instanceof ZodError) {
       return NextResponse.json(
-        { error: "Validation failed", details: error.errors },
+        { error: "Validation failed", details: error.issues },
         { status: 400 }
       )
     }
