@@ -1,3 +1,5 @@
+export const dynamic = "force-dynamic"
+
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getAuthSession, unauthorizedResponse, forbiddenResponse } from "@/lib/auth-utils"
@@ -10,7 +12,7 @@ export async function GET(req: NextRequest) {
       return unauthorizedResponse()
     }
 
-    const hasPermission = requirePermission(session, "inventory:read")
+    const hasPermission = requirePermission(session.role, "inventory:read")
     if (!hasPermission) {
       return forbiddenResponse()
     }
@@ -23,7 +25,7 @@ export async function GET(req: NextRequest) {
     const limit = searchParams.get("limit")
 
     const where: Record<string, unknown> = {
-      tenantId: session.user.tenantId,
+      tenantId: session.tenantId,
     }
 
     if (ingredientId) {

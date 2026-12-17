@@ -1,5 +1,6 @@
 import { NextAuthOptions } from "next-auth"
 import CredentialsProvider from "next-auth/providers/credentials"
+import type { User } from "next-auth"
 import bcrypt from "bcryptjs"
 import { prisma } from "./prisma"
 
@@ -45,8 +46,11 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials, req) {
         if (!credentials?.pin) return null
 
-        // Rate limit by tenant slug (or "global" for non-tenant logins)
-        const lockoutKey = `pin:${credentials.tenantSlug || "global"}`
+        // Lock out by tenant AND caller address: keying on the tenant alone let
+        // anyone lock every staff member of a restaurant out with 5 wrong PINs.
+        const fwd = (req?.headers?.["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim()
+        const ip = fwd || (req?.headers?.["x-real-ip"] as string | undefined) || "unknown"
+        const lockoutKey = `pin:${credentials.tenantSlug || "global"}:${ip}`
         const { locked } = checkLockout(lockoutKey)
         if (locked) return null
 
@@ -71,13 +75,12 @@ export const authOptions: NextAuthOptions = {
           const isValid = await bcrypt.compare(credentials.pin, staff.pin)
           if (isValid) {
             clearAttempts(lockoutKey)
-            const userRole = String(staff.role)
-            const userTenantId = String(staff.tenantId || tenantId || "")
-            const userBranchId = String(staff.branchId || branchId || "")
             return {
               id: staff.id,
               name: staff.name,
-              email: userRole + "|" + userTenantId + "|" + userBranchId,
+              role: staff.role as User["role"],
+              tenantId: String(staff.tenantId || tenantId || ""),
+              branchId: String(staff.branchId || branchId || ""),
             }
           }
         }
@@ -91,10 +94,9 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user }) {
       if (user) {
         token.staffId = user.id
-        const parts = (user.email || "").split("|")
-        token.staffRole = parts[0] || ""
-        token.staffTenantId = parts[1] || ""
-        token.staffBranchId = parts[2] || ""
+        token.staffRole = user.role
+        token.staffTenantId = user.tenantId || ""
+        token.staffBranchId = user.branchId || ""
       }
       return token
     },
